@@ -40,6 +40,12 @@ export default function DashboardLayout({
               Interview AI
             </Link>
             <div className="flex items-center gap-4">
+              <Link 
+                href="/recordings"
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+              >
+                View Recordings
+              </Link>
               <span className="text-sm text-gray-600 dark:text-gray-400">
                 {session.user.email}
               </span>

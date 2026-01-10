@@ -8,6 +8,7 @@ import interviewsRouter from './routes/interviews.js';
 import evaluationsRouter from './routes/evaluations.js';
 import realtimeRouter from './routes/realtime.js';
 import uploadRouter from './routes/upload.js';
+import recordingsRouter from './routes/recordings.js';
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use('/api/interviews', interviewsRouter);
 app.use('/api/evaluations', evaluationsRouter);
 app.use('/api/realtime', realtimeRouter);
 app.use('/api/upload', uploadRouter);
+app.use('/api/recordings', recordingsRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });

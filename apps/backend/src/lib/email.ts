@@ -1,15 +1,18 @@
-import { Resend } from 'resend';
-import { env } from '../env.js';
+import { Resend } from "resend";
+import { env } from "../env.js";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-export async function sendEvaluationReadyEmail(to: string, interviewId: string) {
+export async function sendEvaluationReadyEmail(
+  to: string,
+  interviewId: string
+) {
   const evaluationUrl = `${env.FRONTEND_URL}/evaluation/${interviewId}`;
 
   const { error } = await resend.emails.send({
-    from: 'Interview AI <noreply@interview-ai.app>',
+    from: "Interview AI <noreply@sahilgulihar.com>",
     to,
-    subject: 'Your Interview Evaluation is Ready',
+    subject: "Your Interview Evaluation is Ready",
     html: `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
         <h1 style="color: #333;">Your Interview Evaluation is Ready</h1>
@@ -30,7 +33,7 @@ export async function sendEvaluationReadyEmail(to: string, interviewId: string) 
   });
 
   if (error) {
-    console.error('Failed to send evaluation email:', error);
+    console.error("Failed to send evaluation email:", error);
     throw error;
   }
 }

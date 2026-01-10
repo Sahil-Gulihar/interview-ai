@@ -11,6 +11,17 @@ async function processEvaluation(job: Job<EvaluationJobData>) {
 
   console.log(`Processing evaluation for interview ${interviewId}`);
 
+  const [existingEval] = await db
+    .select()
+    .from(evaluations)
+    .where(eq(evaluations.interviewId, interviewId))
+    .limit(1);
+
+  if (existingEval) {
+    console.log(`Evaluation already exists for interview ${interviewId}, skipping`);
+    return;
+  }
+
   const [interview] = await db
     .select()
     .from(interviews)

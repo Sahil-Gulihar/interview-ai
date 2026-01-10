@@ -91,3 +91,8 @@ export const evaluations = {
       `/api/evaluations/${interviewId}`
     ),
 };
+
+export const recordings = {
+  list: () =>
+    api<{ success: boolean; recordings: any[] }>('/api/recordings'),
+};
