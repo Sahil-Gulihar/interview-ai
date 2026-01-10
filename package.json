@@ -1,0 +1,21 @@
+{
+  "name": "interview-ai",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "dev:backend": "pnpm --filter @interview-ai/backend dev",
+    "dev:web": "pnpm --filter @interview-ai/web dev",
+    "build": "pnpm -r run build",
+    "db:generate": "pnpm --filter @interview-ai/backend db:generate",
+    "db:migrate": "pnpm --filter @interview-ai/backend db:migrate",
+    "db:studio": "pnpm --filter @interview-ai/backend db:studio",
+    "lint": "pnpm -r run lint"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}
