@@ -46,8 +46,8 @@ router.post('/session', requireAuth, async (req, res) => {
       .update(interviews)
       .set({
         status: 'in_progress',
-        startedAt: new Date(),
-        updatedAt: new Date(),
+        startedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       })
       .where(eq(interviews.id, interviewId));
 

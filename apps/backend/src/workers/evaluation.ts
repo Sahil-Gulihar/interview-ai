@@ -51,7 +51,7 @@ async function processEvaluation(job: Job<EvaluationJobData>) {
     .update(interviews)
     .set({
       status: 'evaluated',
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(eq(interviews.id, interviewId));
 

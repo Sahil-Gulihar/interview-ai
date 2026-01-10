@@ -8,6 +8,10 @@ export const s3 = new S3Client({
     accessKeyId: env.AWS_ACCESS_KEY_ID,
     secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
   },
+  ...(env.AWS_ENDPOINT && {
+    endpoint: env.AWS_ENDPOINT,
+    forcePathStyle: true,
+  }),
 });
 
 export async function getPresignedUploadUrl(key: string, contentType: string) {
@@ -18,7 +22,9 @@ export async function getPresignedUploadUrl(key: string, contentType: string) {
   });
 
   const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 3600 });
-  const fileUrl = `https://${env.AWS_S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
+  const fileUrl = env.AWS_ENDPOINT 
+    ? `${env.AWS_ENDPOINT}/${env.AWS_S3_BUCKET}/${key}`
+    : `https://${env.AWS_S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
 
   return { uploadUrl, fileUrl, key };
 }

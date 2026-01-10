@@ -122,9 +122,9 @@ router.patch<{ id: string }>('/:id', requireAuth, async (req, res) => {
     if (status) updates.status = status;
     if (videoUrl) updates.videoUrl = videoUrl;
     if (transcript) updates.transcript = transcript;
-    if (startedAt) updates.startedAt = new Date(startedAt);
-    if (completedAt) updates.completedAt = new Date(completedAt);
-    updates.updatedAt = new Date();
+    if (startedAt) updates.startedAt = startedAt;
+    if (completedAt) updates.completedAt = completedAt;
+    updates.updatedAt = new Date().toISOString();
 
     const [updated] = await db
       .update(interviews)
@@ -166,8 +166,8 @@ router.post<{ id: string }>('/:id/complete', requireAuth, async (req, res) => {
         status: 'completed',
         transcript: transcript || interview.transcript,
         videoUrl: videoUrl || interview.videoUrl,
-        completedAt: new Date(),
-        updatedAt: new Date(),
+        completedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       })
       .where(eq(interviews.id, interviewId))
       .returning();

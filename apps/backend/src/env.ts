@@ -13,6 +13,7 @@ const envSchema = z.object({
   AWS_SECRET_ACCESS_KEY: z.string().min(1),
   AWS_REGION: z.string().default('us-east-1'),
   AWS_S3_BUCKET: z.string().min(1),
+  AWS_ENDPOINT: z.string().url().optional(),
 
   RESEND_API_KEY: z.string().min(1),
 

@@ -8,8 +8,12 @@ Mock AI interview platform with real-time AI interaction, background evaluation,
 # Install dependencies
 pnpm install
 
+# Start Docker services (PostgreSQL, Redis, LocalStack)
+./docker.sh start
+# OR manually: docker-compose up -d
+
 # Set up environment variables
-cp apps/backend/.env.example apps/backend/.env
+cp apps/backend/.env.example apps/backend/.env.local
 cp apps/web/.env.example apps/web/.env.local
 
 # Run database migrations
@@ -21,6 +25,7 @@ pnpm dev
 ```
 
 See [docs/README.md](./docs/README.md) for full setup instructions.
+See [DOCKER.md](./DOCKER.md) for Docker setup and management.
 
 ## Structure
 
@@ -35,5 +40,5 @@ See [docs/README.md](./docs/README.md) for full setup instructions.
 - Frontend: Next.js 15, Tailwind CSS
 - Auth: Better Auth
 - AI: OpenAI Realtime API (WebRTC)
-- Storage: AWS S3
+- Storage: AWS S3 (LocalStack for local dev)
 - Email: Resend
