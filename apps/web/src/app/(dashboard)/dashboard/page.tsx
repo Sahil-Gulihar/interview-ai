@@ -91,10 +91,10 @@ export default function DashboardPage() {
 
   function getStatusBadge(status: string) {
     const styles: Record<string, string> = {
-      pending: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-      in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-      completed: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-      evaluated: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+      pending: 'bg-gray-100 text-gray-800',
+      in_progress: 'bg-indigo-100 text-indigo-800',
+      completed: 'bg-yellow-100 text-yellow-800',
+      evaluated: 'bg-green-100 text-green-800',
     };
     return (
       <span className={`px-2 py-1 text-xs font-medium rounded-full ${styles[status] || styles.pending}`}>
@@ -114,23 +114,23 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Dashboard</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
         <button
           onClick={() => setShowCreateJob(!showCreateJob)}
-          className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-medium"
+          className="px-4 py-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 text-sm font-medium shadow-sm transition-colors"
         >
           {showCreateJob ? 'Cancel' : 'Create Job'}
         </button>
       </div>
 
       {showCreateJob && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        <div className="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">
             Create New Job
           </h2>
           <form onSubmit={handleCreateJob} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
                 Job Title
               </label>
               <input
@@ -139,11 +139,11 @@ export default function DashboardPage() {
                 value={newJob.title}
                 onChange={(e) => setNewJob({ ...newJob, title: e.target.value })}
                 placeholder="e.g., Senior Software Engineer"
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-2 border border-gray-200 rounded-xl bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
                 Job Description
               </label>
               <textarea
@@ -152,11 +152,11 @@ export default function DashboardPage() {
                 value={newJob.description}
                 onChange={(e) => setNewJob({ ...newJob, description: e.target.value })}
                 placeholder="Describe the role, responsibilities, and requirements..."
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-2 border border-gray-200 rounded-xl bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
                 Interview Prompt
               </label>
               <textarea
@@ -165,13 +165,13 @@ export default function DashboardPage() {
                 value={newJob.interviewPrompt}
                 onChange={(e) => setNewJob({ ...newJob, interviewPrompt: e.target.value })}
                 placeholder="Instructions for the AI interviewer (focus areas, style, etc.)..."
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-4 py-2 border border-gray-200 rounded-xl bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
               />
             </div>
             <button
               type="submit"
               disabled={creating}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm font-medium disabled:opacity-50"
+              className="px-4 py-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 text-sm font-medium disabled:opacity-50 shadow-sm transition-colors"
             >
               {creating ? 'Creating...' : 'Create Job'}
             </button>
@@ -179,33 +179,33 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Jobs</h2>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-100">
+          <h2 className="text-lg font-semibold text-gray-900">Jobs</h2>
         </div>
         {jobList.length === 0 ? (
           <div className="p-6 text-center text-gray-500">
             No jobs created yet. Create your first job to get started.
           </div>
         ) : (
-          <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+          <ul className="divide-y divide-gray-100">
             {jobList.map((job) => (
-              <li key={job.id} className="px-6 py-4">
+              <li key={job.id} className="px-6 py-4 hover:bg-gray-50 transition-colors">
                 <div className="flex justify-between items-start">
                   <div>
-                    <h3 className="font-medium text-gray-900 dark:text-white">{job.title}</h3>
+                    <h3 className="font-medium text-gray-900">{job.title}</h3>
                     <p className="text-sm text-gray-500 mt-1 line-clamp-2">{job.description}</p>
                   </div>
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleStartInterview(job.id)}
-                      className="px-3 py-1 bg-green-600 text-white rounded text-sm hover:bg-green-700"
+                      className="px-3 py-1 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 shadow-sm transition-colors"
                     >
                       Start Interview
                     </button>
                     <button
                       onClick={() => handleDeleteJob(job.id)}
-                      className="px-3 py-1 bg-red-600 text-white rounded text-sm hover:bg-red-700"
+                      className="px-3 py-1 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 shadow-sm transition-colors"
                     >
                       Delete
                     </button>
@@ -217,21 +217,21 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Past Interviews</h2>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-100">
+          <h2 className="text-lg font-semibold text-gray-900">Past Interviews</h2>
         </div>
         {interviewList.length === 0 ? (
           <div className="p-6 text-center text-gray-500">
             No interviews yet. Start an interview to see it here.
           </div>
         ) : (
-          <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+          <ul className="divide-y divide-gray-100">
             {interviewList.map((interview) => (
-              <li key={interview.id} className="px-6 py-4">
+              <li key={interview.id} className="px-6 py-4 hover:bg-gray-50 transition-colors">
                 <div className="flex justify-between items-center">
                   <div>
-                    <h3 className="font-medium text-gray-900 dark:text-white">
+                    <h3 className="font-medium text-gray-900">
                       {interview.jobTitle}
                     </h3>
                     <p className="text-sm text-gray-500">
@@ -243,7 +243,7 @@ export default function DashboardPage() {
                     {interview.status === 'evaluated' && (
                       <button
                         onClick={() => router.push(`/evaluation/${interview.id}`)}
-                        className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+                        className="px-3 py-1 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 shadow-sm transition-colors"
                       >
                         View Results
                       </button>
@@ -251,7 +251,7 @@ export default function DashboardPage() {
                     {interview.status === 'in_progress' && (
                       <button
                         onClick={() => router.push(`/interview/${interview.id}`)}
-                        className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+                        className="px-3 py-1 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 shadow-sm transition-colors"
                       >
                         Continue
                       </button>

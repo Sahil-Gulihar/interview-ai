@@ -45,15 +45,23 @@ Instructions:
             properties: {
               communication: {
                 type: 'number',
-                description: 'Score from 1-10 for communication skills (clarity, articulation, confidence)',
+                description: 'Score from 1-100 for communication skills (clarity, articulation, how well they express ideas)',
               },
               technicalDepth: {
                 type: 'number',
-                description: 'Score from 1-10 for technical depth and accuracy of the response',
+                description: 'Score from 1-100 for technical depth and accuracy of the response',
               },
               clarity: {
                 type: 'number',
-                description: 'Score from 1-10 for clarity and brevity of the response',
+                description: 'Score from 1-100 for clarity and brevity of the response',
+              },
+              problemSolving: {
+                type: 'number',
+                description: 'Score from 1-100 for problem-solving approach and analytical thinking',
+              },
+              confidence: {
+                type: 'number',
+                description: 'Score from 1-100 for confidence level and composure during the response',
               },
               trend: {
                 type: 'string',
@@ -61,7 +69,7 @@ Instructions:
                 description: 'Overall trend compared to previous responses',
               },
             },
-            required: ['communication', 'technicalDepth', 'clarity', 'trend'],
+            required: ['communication', 'technicalDepth', 'clarity', 'problemSolving', 'confidence', 'trend'],
           },
         },
       ],

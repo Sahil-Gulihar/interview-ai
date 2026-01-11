@@ -11,7 +11,7 @@ router.get('/', requireAuth, async (req, res) => {
   try {
     const command = new ListObjectsV2Command({
       Bucket: env.AWS_S3_BUCKET,
-      Prefix: 'recordings/', // Assuming recordings are stored with this prefix
+      Prefix: `interviews/${req.user!.id}/`, // List recordings for the current user
     });
 
     const response = await s3.send(command);

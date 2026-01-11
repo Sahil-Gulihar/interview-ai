@@ -2,12 +2,15 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
 import { realtime, interviews, upload } from '@/lib/api';
 
 interface LiveFeedback {
   communication: number;
   technicalDepth: number;
   clarity: number;
+  problemSolving: number;
+  confidence: number;
   trend: 'up' | 'down' | 'stable';
 }
 
@@ -27,6 +30,8 @@ export default function InterviewPage() {
   const [feedback, setFeedback] = useState<LiveFeedback | null>(null);
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
   const [questionCount, setQuestionCount] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isVideoOff, setIsVideoOff] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -53,8 +58,13 @@ export default function InterviewPage() {
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
+          console.log('Recording chunk received:', e.data.size, 'bytes');
           recordedChunksRef.current.push(e.data);
         }
+      };
+
+      recorder.onstop = () => {
+        console.log('MediaRecorder stopped. Total chunks:', recordedChunksRef.current.length);
       };
 
       setStatus('ready');
@@ -149,7 +159,11 @@ export default function InterviewPage() {
       });
 
       if (mediaRecorderRef.current) {
+        console.log('Starting MediaRecorder...');
         mediaRecorderRef.current.start(1000);
+        console.log('MediaRecorder started, state:', mediaRecorderRef.current.state);
+      } else {
+        console.error('MediaRecorder not initialized!');
       }
 
       setStatus('active');
@@ -199,6 +213,8 @@ export default function InterviewPage() {
               communication: args.communication,
               technicalDepth: args.technicalDepth,
               clarity: args.clarity,
+              problemSolving: args.problemSolving,
+              confidence: args.confidence,
               trend: args.trend,
             });
           } catch (err) {
@@ -226,7 +242,10 @@ export default function InterviewPage() {
     }
 
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      console.log('Stopping MediaRecorder, current state:', mediaRecorderRef.current.state);
       mediaRecorderRef.current.stop();
+    } else {
+      console.log('MediaRecorder already inactive or not initialized');
     }
 
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -235,11 +254,15 @@ export default function InterviewPage() {
 
     if (recordedChunksRef.current.length > 0) {
       try {
+        console.log('Uploading recording, chunks:', recordedChunksRef.current.length);
         const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+        console.log('Blob size:', blob.size, 'bytes');
+
         const presignRes = await upload.getPresignedUrl('video/webm', interviewId);
+        console.log('Presigned URL response:', presignRes);
         const { uploadUrl, fileUrl } = presignRes.data;
 
-        await fetch(uploadUrl, {
+        const uploadResponse = await fetch(uploadUrl, {
           method: 'PUT',
           body: blob,
           headers: {
@@ -247,10 +270,19 @@ export default function InterviewPage() {
           },
         });
 
+        console.log('Upload response status:', uploadResponse.status);
+
+        if (!uploadResponse.ok) {
+          throw new Error(`Upload failed with status: ${uploadResponse.status}`);
+        }
+
         videoUrl = fileUrl;
+        console.log('Video uploaded successfully to:', videoUrl);
       } catch (err) {
         console.error('Failed to upload video:', err);
       }
+    } else {
+      console.warn('No recorded chunks available for upload');
     }
 
     try {
@@ -275,173 +307,301 @@ export default function InterviewPage() {
     }
   };
 
-  const FeedbackBar = ({ label, value, maxValue = 10 }: { label: string; value: number; maxValue?: number }) => {
-    const percentage = (value / maxValue) * 100;
-    return (
-      <div className="space-y-1">
-        <div className="flex justify-between text-sm">
-          <span className="text-gray-600 dark:text-gray-400">{label}</span>
-          <span className="text-gray-900 dark:text-white font-medium">{value}/{maxValue}</span>
-        </div>
-        <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-blue-600 transition-all duration-300"
-            style={{ width: `${percentage}%` }}
-          />
-        </div>
-      </div>
-    );
+  const toggleMute = () => {
+    if (mediaStreamRef.current) {
+      const audioTrack = mediaStreamRef.current.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = !audioTrack.enabled;
+        setIsMuted(!audioTrack.enabled);
+      }
+    }
   };
 
-  const TrendIcon = ({ trend }: { trend: 'up' | 'down' | 'stable' }) => {
-    if (trend === 'up') return <span className="text-green-500">↑</span>;
-    if (trend === 'down') return <span className="text-red-500">↓</span>;
-    return <span className="text-gray-500">→</span>;
+  const toggleVideo = () => {
+    if (mediaStreamRef.current) {
+      const videoTrack = mediaStreamRef.current.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.enabled = !videoTrack.enabled;
+        setIsVideoOff(!videoTrack.enabled);
+      }
+    }
   };
+
+  // Pulsating orb component
+  const PulsatingOrb = () => (
+    <div className="relative w-32 h-32 flex items-center justify-center">
+      <motion.div
+        className="absolute inset-0 rounded-full bg-indigo-500/20"
+        animate={{
+          scale: [1, 1.2, 1],
+          opacity: [0.5, 0.8, 0.5],
+        }}
+        transition={{
+          duration: 2,
+          repeat: Infinity,
+          ease: "easeInOut",
+        }}
+      />
+      <div className="relative w-24 h-24 rounded-full bg-indigo-100 flex items-center justify-center shadow-inner">
+        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 opacity-80" />
+      </div>
+    </div>
+  );
+
+  // Progress bar component
+  const ProgressBar = ({ label, value, color }: { label: string; value: number; color: string }) => (
+    <div className="flex flex-col gap-2 min-w-[200px] flex-1">
+      <div className="flex justify-between items-center">
+        <span className="text-sm font-semibold text-gray-700">{label}</span>
+        <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-500">{value}%</span>
+            <span className="text-green-500 text-xs">↑</span>
+        </div>
+      </div>
+      <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+        <motion.div
+          className={`h-full ${color}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${value}%` }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+        />
+      </div>
+    </div>
+  );
+
+  // Control button component
+  const ControlButton = ({
+    onClick,
+    active = true,
+    icon,
+    danger = false,
+  }: {
+    onClick: () => void;
+    active?: boolean;
+    icon: React.ReactNode;
+    danger?: boolean;
+  }) => (
+    <motion.button
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
+      onClick={onClick}
+      className={`w-14 h-14 rounded-full flex items-center justify-center transition-all border shadow-sm ${
+        danger
+          ? 'bg-red-600 border-red-600 text-white hover:bg-red-700'
+          : active
+            ? 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+            : 'bg-red-50 border-red-200 text-red-500'
+      }`}
+    >
+      {icon}
+    </motion.button>
+  );
 
   if (status === 'complete') {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-8 max-w-md text-center">
-          <div className="w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="bg-white rounded-2xl p-8 max-w-md text-center border border-gray-100 shadow-xl"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: "spring" }}
+            className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4"
+          >
             <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Interview Complete</h1>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">
+          </motion.div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Interview Complete</h1>
+          <p className="text-gray-500 mb-6">
             Your interview has been submitted for evaluation. You will receive an email when your results are ready.
           </p>
-          <button
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
             onClick={() => router.push('/dashboard')}
-            className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+            className="px-6 py-3 bg-indigo-600 text-white rounded-xl font-medium shadow-md hover:bg-indigo-700"
           >
             Back to Dashboard
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <div className="max-w-7xl mx-auto px-4 py-6">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-xl font-bold">AI Interview</h1>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-400">
-              Question {Math.min(questionCount, 5)} of 5
-            </span>
-            {status === 'active' && (
-              <button
-                onClick={handleEndInterview}
-                className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 text-sm"
-              >
-                End Interview
-              </button>
-            )}
-          </div>
-        </div>
+    <div className="min-h-screen bg-white text-gray-900 font-sans p-6">
+      <div className="max-w-[1400px] mx-auto flex flex-col h-[calc(100vh-3rem)]">
+        {/* Header */}
+        <motion.header 
+          className="flex-none mb-6"
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+            <h1 className="text-2xl font-bold text-gray-900">AI Interview</h1>
+            <p className="text-gray-500 text-sm">Ready to begin</p>
+        </motion.header>
 
         {error && (
-          <div className="bg-red-900/50 border border-red-700 text-red-200 p-4 rounded-lg mb-6">
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-xl mb-6 flex items-center"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
             {error}
-          </div>
+          </motion.div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <div className="bg-gray-800 rounded-lg overflow-hidden">
-              <div className="aspect-video bg-black relative">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className="w-full h-full object-cover"
-                />
-                {status === 'loading' && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                    <div className="text-gray-400">Setting up camera...</div>
-                  </div>
-                )}
-              </div>
-            </div>
+        {/* Main Video Grid */}
+        <div className="flex-1 min-h-0 grid grid-cols-2 gap-6 mb-8">
+             {/* AI Card */}
+             <motion.div 
+                className="bg-gray-50 rounded-3xl relative flex items-center justify-center border border-gray-100 overflow-hidden shadow-sm"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+             >
+                 <div className="flex flex-col items-center">
+                    <PulsatingOrb />
+                 </div>
+                 <div className="absolute bottom-6 left-6">
+                    <span className="px-5 py-2.5 bg-indigo-600 text-white rounded-full text-sm font-medium shadow-sm">AI Interviewer</span>
+                 </div>
+             </motion.div>
+             
+             {/* User Card */}
+             <motion.div 
+                className="bg-gray-50 rounded-3xl relative flex items-center justify-center border border-gray-100 overflow-hidden shadow-sm"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+             >
+                 <div className="relative w-full h-full">
+                    <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
+                    {status === 'loading' && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-gray-50">
+                        <div className="text-gray-400">Setting up camera...</div>
+                        </div>
+                    )}
+                    {isVideoOff && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
+                             <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center">
+                                <svg className="w-10 h-10 text-gray-400" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5.523 0-10 2.239-10 5v3h20v-3c0-2.761-4.477-5-10-5z"/>
+                                </svg>
+                            </div>
+                        </div>
+                    )}
+                 </div>
+                 <div className="absolute bottom-6 right-6">
+                    <span className="text-gray-500 font-medium bg-white/80 backdrop-blur-sm px-4 py-2 rounded-full shadow-sm text-sm">You</span>
+                 </div>
+             </motion.div>
+        </div>
 
-            {status === 'ready' && (
-              <div className="text-center">
-                <button
-                  onClick={startInterview}
-                  className="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 text-lg font-medium"
-                >
-                  Start Interview
-                </button>
-                <p className="text-gray-400 text-sm mt-2">
-                  Click to connect with the AI interviewer
-                </p>
-              </div>
-            )}
-
-            {status === 'connecting' && (
-              <div className="text-center text-gray-400">
-                Connecting to AI interviewer...
-              </div>
-            )}
-
-            {status === 'ending' && (
-              <div className="text-center text-gray-400">
-                Saving your interview...
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-6">
-            <div className="bg-gray-800 rounded-lg p-4">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center">
-                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3zm-1 14.93A7.001 7.001 0 0 1 5 10a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 1 1 2 0 7.001 7.001 0 0 1-6 6.93V20h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-3.07z"/>
-                  </svg>
+        {/* Feedback & Controls Section */}
+        <div className="flex-none space-y-8">
+            {/* Live Feedback Bar */}
+            <motion.div 
+                className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm ring-1 ring-gray-50"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+            >
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-sm font-bold text-gray-900">Live Feedback</h3>
                 </div>
-                <div>
-                  <h3 className="font-medium">AI Interviewer</h3>
-                  <p className="text-sm text-gray-400">
-                    {status === 'active' ? 'Speaking...' : 'Waiting...'}
-                  </p>
+                <div className="flex gap-8 overflow-x-auto pb-2 min-w-full">
+                    <ProgressBar label="Communication" value={feedback?.communication ?? 50} color="bg-cyan-400" />
+                    <ProgressBar label="Technical Depth" value={feedback?.technicalDepth ?? 50} color="bg-green-500" />
+                    <ProgressBar label="Clarity & Brevity" value={feedback?.clarity ?? 50} color="bg-orange-500" />
+                    <ProgressBar label="Problem Solving" value={feedback?.problemSolving ?? 50} color="bg-purple-600" />
+                    <ProgressBar label="Confidence" value={feedback?.confidence ?? 50} color="bg-teal-500" />
                 </div>
-              </div>
-            </div>
+            </motion.div>
 
-            <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="font-medium mb-4 flex items-center justify-between">
-                Live Feedback
-                {feedback && <TrendIcon trend={feedback.trend} />}
-              </h3>
-              {feedback ? (
-                <div className="space-y-4">
-                  <FeedbackBar label="Communication" value={feedback.communication} />
-                  <FeedbackBar label="Technical Depth" value={feedback.technicalDepth} />
-                  <FeedbackBar label="Clarity" value={feedback.clarity} />
-                </div>
-              ) : (
-                <p className="text-gray-400 text-sm">
-                  Feedback will appear after your first response
-                </p>
-              )}
-            </div>
-
-            <div className="bg-gray-800 rounded-lg p-4">
-              <h3 className="font-medium mb-4">Tips</h3>
-              <ul className="text-sm text-gray-400 space-y-2">
-                <li>• Speak clearly and at a moderate pace</li>
-                <li>• Take a moment to think before answering</li>
-                <li>• Provide specific examples when possible</li>
-                <li>• Stay focused on the question asked</li>
-              </ul>
-            </div>
-          </div>
+            {/* Controls */}
+            <motion.div 
+                className="flex justify-center items-center gap-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+            >
+                 <ControlButton 
+                    onClick={toggleVideo} 
+                    active={!isVideoOff} 
+                    icon={
+                        !isVideoOff ? (
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                        ) : (
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3l18 18" />
+                            </svg>
+                        )
+                    } 
+                 />
+                 <ControlButton 
+                    onClick={toggleMute} 
+                    active={!isMuted} 
+                    icon={
+                        !isMuted ? (
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                            </svg>
+                        ) : (
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3l18 18" />
+                            </svg>
+                        )
+                    } 
+                 />
+                 <ControlButton 
+                    onClick={() => {}} 
+                    active={true} 
+                    icon={
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        </svg>
+                    } 
+                 />
+                 <ControlButton 
+                    onClick={() => {}} 
+                    active={true} 
+                    icon={
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    } 
+                 />
+                 
+                 <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={status === 'ready' ? startInterview : handleEndInterview}
+                    className={`ml-4 px-8 py-3.5 rounded-xl font-semibold shadow-md text-white transition-all flex items-center gap-2 ${
+                        status === 'ready' 
+                            ? 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700' 
+                            : 'bg-red-600 hover:bg-red-700'
+                    }`}
+                 >
+                    {status === 'ready' ? (
+                        <>Start Interview</>
+                    ) : (
+                        <>End Interview</>
+                    )}
+                 </motion.button>
+            </motion.div>
         </div>
       </div>
     </div>
-  );
+  ); 
 }
