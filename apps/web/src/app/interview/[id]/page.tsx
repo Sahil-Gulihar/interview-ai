@@ -32,7 +32,6 @@ export default function InterviewPage() {
   const [questionCount, setQuestionCount] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
-  const functionCallArgsRef = useRef<string>('');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -40,7 +39,6 @@ export default function InterviewPage() {
   const recordedChunksRef = useRef<Blob[]>([]);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
-  const functionCallsRef = useRef<Map<string, string>>(new Map());
 
   const setupMediaStream = useCallback(async () => {
     try {
@@ -92,9 +90,6 @@ export default function InterviewPage() {
   const startInterview = async () => {
     setStatus('connecting');
     setError(null);
-    functionCallArgsRef.current = '';
-    functionCallsRef.current.clear();
-    setFeedback(null);
 
     try {
       const sessionRes = await realtime.createSession(interviewId);
@@ -122,10 +117,9 @@ export default function InterviewPage() {
       dc.onmessage = (e) => {
         try {
           const event = JSON.parse(e.data);
-          console.log('Realtime event received:', event.type || 'unknown', event);
           handleRealtimeEvent(event);
         } catch (err) {
-          console.error('Failed to parse realtime event:', err, 'Raw data:', e.data);
+          console.error('Failed to parse realtime event:', err);
         }
       };
 
@@ -181,10 +175,6 @@ export default function InterviewPage() {
   };
 
   const handleRealtimeEvent = (event: any) => {
-    if (event.type?.includes('function') || event.type?.includes('output_item')) {
-      console.log('Function/Output event:', event.type, event);
-    }
-
     switch (event.type) {
       case 'response.audio_transcript.done':
         if (event.transcript) {
@@ -215,94 +205,20 @@ export default function InterviewPage() {
         }
         break;
 
-      case 'response.output_item.added':
-        if (event.item?.type === 'function_call' && event.item?.call_id && event.item?.name) {
-          console.log('Function call started:', event.item.name, 'call_id:', event.item.call_id);
-          functionCallsRef.current.set(event.item.call_id, event.item.name);
-          functionCallArgsRef.current = '';
-        }
-        break;
-
-      case 'response.function_call_arguments.delta':
-        const callIdDelta = event.call_id;
-        const funcNameDelta = callIdDelta ? functionCallsRef.current.get(callIdDelta) : null;
-        
-        if (funcNameDelta === 'provide_feedback' && event.delta) {
-          console.log('Received function call delta:', event.delta);
-          functionCallArgsRef.current += event.delta;
-        }
-        break;
-
       case 'response.function_call_arguments.done':
-        const callIdDone = event.call_id;
-        const funcNameDone = callIdDone ? functionCallsRef.current.get(callIdDone) : null;
-        
-        console.log('Function call arguments done:', {
-          call_id: callIdDone,
-          name: funcNameDone,
-          accumulated: functionCallArgsRef.current,
-          eventArgs: event.arguments,
-        });
-        
-        if (funcNameDone === 'provide_feedback') {
+        if (event.name === 'provide_feedback') {
           try {
-            const argsString = functionCallArgsRef.current || event.arguments || '{}';
-            
-            console.log('Parsing arguments string:', argsString);
-            
-            if (!argsString || argsString.trim() === '') {
-              console.warn('Empty function call arguments for provide_feedback');
-              functionCallArgsRef.current = '';
-              if (callIdDone) functionCallsRef.current.delete(callIdDone);
-              break;
-            }
-            
-            const args = typeof argsString === 'string' ? JSON.parse(argsString) : argsString;
-            console.log('Parsed arguments:', args);
-            
-            const newFeedback: LiveFeedback = {
-              communication: typeof args.communication === 'number' ? Math.max(0, Math.min(100, args.communication)) : 50,
-              technicalDepth: typeof args.technicalDepth === 'number' ? Math.max(0, Math.min(100, args.technicalDepth)) : 50,
-              clarity: typeof args.clarity === 'number' ? Math.max(0, Math.min(100, args.clarity)) : 50,
-              problemSolving: typeof args.problemSolving === 'number' ? Math.max(0, Math.min(100, args.problemSolving)) : 50,
-              confidence: typeof args.confidence === 'number' ? Math.max(0, Math.min(100, args.confidence)) : 50,
-              trend: args.trend === 'up' || args.trend === 'down' || args.trend === 'stable' ? args.trend : 'stable',
-            };
-            
-            console.log('Updating live feedback:', newFeedback);
-            setFeedback(newFeedback);
-            functionCallArgsRef.current = '';
-            if (callIdDone) functionCallsRef.current.delete(callIdDone);
+            const args = JSON.parse(event.arguments);
+            setFeedback({
+              communication: args.communication,
+              technicalDepth: args.technicalDepth,
+              clarity: args.clarity,
+              problemSolving: args.problemSolving,
+              confidence: args.confidence,
+              trend: args.trend,
+            });
           } catch (err) {
-            console.error('Failed to parse feedback:', err, 'Arguments string:', functionCallArgsRef.current || event.arguments);
-            functionCallArgsRef.current = '';
-            if (callIdDone) functionCallsRef.current.delete(callIdDone);
-          }
-        }
-        break;
-
-      case 'response.output_item.done':
-        if (event.item?.type === 'function_call' && event.item?.name === 'provide_feedback') {
-          console.log('Function call output_item.done:', event.item);
-          
-          try {
-            const argsString = event.item.arguments || '{}';
-            const args = typeof argsString === 'string' ? JSON.parse(argsString) : argsString;
-            console.log('output_item.done parsed args:', args);
-            
-            const newFeedback: LiveFeedback = {
-              communication: typeof args.communication === 'number' ? Math.max(0, Math.min(100, args.communication)) : 50,
-              technicalDepth: typeof args.technicalDepth === 'number' ? Math.max(0, Math.min(100, args.technicalDepth)) : 50,
-              clarity: typeof args.clarity === 'number' ? Math.max(0, Math.min(100, args.clarity)) : 50,
-              problemSolving: typeof args.problemSolving === 'number' ? Math.max(0, Math.min(100, args.problemSolving)) : 50,
-              confidence: typeof args.confidence === 'number' ? Math.max(0, Math.min(100, args.confidence)) : 50,
-              trend: args.trend === 'up' || args.trend === 'down' || args.trend === 'stable' ? args.trend : 'stable',
-            };
-            
-            console.log('Updating live feedback from output_item.done:', newFeedback);
-            setFeedback(newFeedback);
-          } catch (err) {
-            console.error('Failed to parse feedback from output_item.done:', err, event);
+            console.error('Failed to parse feedback:', err);
           }
         }
         break;
@@ -314,9 +230,6 @@ export default function InterviewPage() {
         break;
 
       default:
-        if (process.env.NODE_ENV === 'development') {
-          console.log('Unhandled event:', event.type || 'unknown', event);
-        }
         break;
     }
   };
@@ -414,6 +327,7 @@ export default function InterviewPage() {
     }
   };
 
+  // Pulsating orb component
   const PulsatingOrb = () => (
     <div className="relative w-32 h-32 flex items-center justify-center">
       <motion.div
@@ -434,42 +348,28 @@ export default function InterviewPage() {
     </div>
   );
 
-  const ProgressBar = ({ label, value, color, trend }: { label: string; value: number; color: string; trend?: 'up' | 'down' | 'stable' }) => {
-    const getTrendIcon = () => {
-      if (!trend) return null;
-      switch (trend) {
-        case 'up':
-          return <span className="text-green-500 text-xs">↑</span>;
-        case 'down':
-          return <span className="text-red-500 text-xs">↓</span>;
-        case 'stable':
-          return <span className="text-gray-400 text-xs">→</span>;
-        default:
-          return null;
-      }
-    };
-
-    return (
-      <div className="flex flex-col gap-2 min-w-[200px] flex-1">
-        <div className="flex justify-between items-center">
-          <span className="text-sm font-semibold text-gray-700">{label}</span>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-500">{Math.round(value)}%</span>
-            {getTrendIcon()}
-          </div>
-        </div>
-        <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-          <motion.div
-            className={`h-full ${color}`}
-            initial={{ width: 0 }}
-            animate={{ width: `${Math.min(100, Math.max(0, value))}%` }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
-          />
+  // Progress bar component
+  const ProgressBar = ({ label, value, color }: { label: string; value: number; color: string }) => (
+    <div className="flex flex-col gap-2 min-w-[200px] flex-1">
+      <div className="flex justify-between items-center">
+        <span className="text-sm font-semibold text-gray-700">{label}</span>
+        <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-500">{value}%</span>
+            <span className="text-green-500 text-xs">↑</span>
         </div>
       </div>
-    );
-  };
+      <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+        <motion.div
+          className={`h-full ${color}`}
+          initial={{ width: 0 }}
+          animate={{ width: `${value}%` }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+        />
+      </div>
+    </div>
+  );
 
+  // Control button component
   const ControlButton = ({
     onClick,
     active = true,
@@ -535,6 +435,7 @@ export default function InterviewPage() {
   return (
     <div className="min-h-screen bg-white text-gray-900 font-sans p-6">
       <div className="max-w-[1400px] mx-auto flex flex-col h-[calc(100vh-3rem)]">
+        {/* Header */}
         <motion.header 
           className="flex-none mb-6"
           initial={{ opacity: 0, y: -20 }}
@@ -557,7 +458,9 @@ export default function InterviewPage() {
           </motion.div>
         )}
 
+        {/* Main Video Grid */}
         <div className="flex-1 min-h-0 grid grid-cols-2 gap-6 mb-8">
+             {/* AI Card */}
              <motion.div 
                 className="bg-gray-50 rounded-3xl relative flex items-center justify-center border border-gray-100 overflow-hidden shadow-sm"
                 initial={{ opacity: 0, x: -20 }}
@@ -571,6 +474,7 @@ export default function InterviewPage() {
                  </div>
              </motion.div>
              
+             {/* User Card */}
              <motion.div 
                 className="bg-gray-50 rounded-3xl relative flex items-center justify-center border border-gray-100 overflow-hidden shadow-sm"
                 initial={{ opacity: 0, x: 20 }}
@@ -599,7 +503,9 @@ export default function InterviewPage() {
              </motion.div>
         </div>
 
+        {/* Feedback & Controls Section */}
         <div className="flex-none space-y-8">
+            {/* Live Feedback Bar */}
             <motion.div 
                 className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm ring-1 ring-gray-50"
                 initial={{ opacity: 0, y: 20 }}
@@ -608,42 +514,17 @@ export default function InterviewPage() {
             >
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-sm font-bold text-gray-900">Live Feedback</h3>
-                   
                 </div>
                 <div className="flex gap-8 overflow-x-auto pb-2 min-w-full">
-                  <ProgressBar 
-                    label="Communication" 
-                    value={feedback?.communication ?? 50} 
-                    color="bg-cyan-400" 
-                    trend={feedback?.trend} 
-                  />
-                  <ProgressBar 
-                    label="Technical Depth" 
-                    value={feedback?.technicalDepth ?? 50} 
-                    color="bg-green-500" 
-                    trend={feedback?.trend} 
-                  />
-                  <ProgressBar 
-                    label="Clarity & Brevity" 
-                    value={feedback?.clarity ?? 50} 
-                    color="bg-orange-500" 
-                    trend={feedback?.trend} 
-                  />
-                  <ProgressBar 
-                    label="Problem Solving" 
-                    value={feedback?.problemSolving ?? 50} 
-                    color="bg-purple-600" 
-                    trend={feedback?.trend} 
-                  />
-                  <ProgressBar 
-                    label="Confidence" 
-                    value={feedback?.confidence ?? 50} 
-                    color="bg-teal-500" 
-                    trend={feedback?.trend} 
-                  />
+                    <ProgressBar label="Communication" value={feedback?.communication ?? 50} color="bg-cyan-400" />
+                    <ProgressBar label="Technical Depth" value={feedback?.technicalDepth ?? 50} color="bg-green-500" />
+                    <ProgressBar label="Clarity & Brevity" value={feedback?.clarity ?? 50} color="bg-orange-500" />
+                    <ProgressBar label="Problem Solving" value={feedback?.problemSolving ?? 50} color="bg-purple-600" />
+                    <ProgressBar label="Confidence" value={feedback?.confidence ?? 50} color="bg-teal-500" />
                 </div>
             </motion.div>
 
+            {/* Controls */}
             <motion.div 
                 className="flex justify-center items-center gap-6"
                 initial={{ opacity: 0, y: 20 }}

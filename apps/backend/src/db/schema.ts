@@ -124,8 +124,6 @@ export const evaluations = pgTable(
         communication: number;
         technicalDepth: number;
         clarity: number;
-        problemSolving: number;
-        confidence: number;
         overall: number;
       }>()
       .notNull(),

@@ -16,8 +16,6 @@ interface EvaluationScores {
   communication: number;
   technicalDepth: number;
   clarity: number;
-  problemSolving: number;
-  confidence: number;
   overall: number;
 }
 
@@ -163,16 +161,10 @@ export default function EvaluationPage() {
           )}
           <div className={interview.videoUrl ? '' : 'lg:col-span-3'}>
             <div className="grid grid-cols-2 lg:grid-cols-1 gap-4">
-              <ScoreCard label="Overall" score={evaluation.scores.overall} maxScore={100} />
-              <ScoreCard label="Communication" score={evaluation.scores.communication} maxScore={100} />
-              <ScoreCard label="Technical Depth" score={evaluation.scores.technicalDepth} maxScore={100} />
-              <ScoreCard label="Clarity" score={evaluation.scores.clarity} maxScore={100} />
-              {evaluation.scores.problemSolving !== undefined && (
-                <ScoreCard label="Problem Solving" score={evaluation.scores.problemSolving} maxScore={100} />
-              )}
-              {evaluation.scores.confidence !== undefined && (
-                <ScoreCard label="Confidence" score={evaluation.scores.confidence} maxScore={100} />
-              )}
+              <ScoreCard label="Overall" score={evaluation.scores.overall} />
+              <ScoreCard label="Communication" score={evaluation.scores.communication} />
+              <ScoreCard label="Technical Depth" score={evaluation.scores.technicalDepth} />
+              <ScoreCard label="Clarity" score={evaluation.scores.clarity} />
             </div>
           </div>
         </div>

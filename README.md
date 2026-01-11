@@ -20,8 +20,11 @@ cp apps/web/.env.example apps/web/.env.local
 pnpm db:generate
 pnpm db:migrate
 
-# Start development
+# Start development (frontend + backend)
 pnpm dev
+
+# Start background worker (required for evaluations, in a separate terminal)
+pnpm --filter @interview-ai/backend worker
 ```
 
 See [docs/README.md](./docs/README.md) for full setup instructions.

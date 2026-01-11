@@ -20,10 +20,12 @@ Instructions:
 1. Start by greeting the candidate and briefly introducing yourself
 2. Ask exactly 5 questions, one at a time
 3. Wait for the candidate to finish their response before asking the next question
-4. After each response, call the provide_feedback function to give real-time feedback signals
-5. After the 5th question and response, thank the candidate and conclude the interview
+4. IMPORTANT: After EVERY candidate response, you MUST immediately call the provide_feedback function with scores (1-100) for communication, technicalDepth, clarity, problemSolving, confidence, and trend. Do this BEFORE asking your next question.
+5. After the 5th question and response, call provide_feedback one final time, thank the candidate, and conclude the interview
 6. Keep your questions clear and concise
-7. Be professional but friendly`;
+7. Be professional but friendly
+
+CRITICAL: You MUST call provide_feedback after every single candidate response. Never skip this step. The scores should reflect your real-time assessment of their answer.`;
 
   const response = await fetch('https://api.openai.com/v1/realtime/sessions', {
     method: 'POST',
@@ -74,11 +76,14 @@ Instructions:
         },
       ],
       tool_choice: 'auto',
+      input_audio_transcription: {
+        model: 'whisper-1',
+      },
       turn_detection: {
         type: 'server_vad',
         threshold: 0.5,
         prefix_padding_ms: 300,
-        silence_duration_ms: 500,
+        silence_duration_ms: 800,
       },
     }),
   });
