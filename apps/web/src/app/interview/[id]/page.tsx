@@ -40,7 +40,6 @@ export default function InterviewPage() {
   const recordedChunksRef = useRef<Blob[]>([]);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
-  // Track function calls by call_id -> function_name
   const functionCallsRef = useRef<Map<string, string>>(new Map());
 
   const setupMediaStream = useCallback(async () => {
@@ -93,9 +92,9 @@ export default function InterviewPage() {
   const startInterview = async () => {
     setStatus('connecting');
     setError(null);
-    functionCallArgsRef.current = ''; // Reset function call arguments
-    functionCallsRef.current.clear(); // Reset function call tracking
-    setFeedback(null); // Reset feedback
+    functionCallArgsRef.current = '';
+    functionCallsRef.current.clear();
+    setFeedback(null);
 
     try {
       const sessionRes = await realtime.createSession(interviewId);
@@ -123,8 +122,7 @@ export default function InterviewPage() {
       dc.onmessage = (e) => {
         try {
           const event = JSON.parse(e.data);
-          // Log all events for debugging
-          console.log('📨 Realtime event received:', event.type || 'unknown', event);
+          console.log('Realtime event received:', event.type || 'unknown', event);
           handleRealtimeEvent(event);
         } catch (err) {
           console.error('Failed to parse realtime event:', err, 'Raw data:', e.data);
@@ -183,9 +181,8 @@ export default function InterviewPage() {
   };
 
   const handleRealtimeEvent = (event: any) => {
-    // Log all events for debugging
     if (event.type?.includes('function') || event.type?.includes('output_item')) {
-      console.log('📨 Function/Output event:', event.type, event);
+      console.log('Function/Output event:', event.type, event);
     }
 
     switch (event.type) {
@@ -218,35 +215,29 @@ export default function InterviewPage() {
         }
         break;
 
-      // Track function call items when they are added - this is where we get the function name
       case 'response.output_item.added':
         if (event.item?.type === 'function_call' && event.item?.call_id && event.item?.name) {
-          console.log('📝 Function call started:', event.item.name, 'call_id:', event.item.call_id);
+          console.log('Function call started:', event.item.name, 'call_id:', event.item.call_id);
           functionCallsRef.current.set(event.item.call_id, event.item.name);
-          // Reset accumulated arguments for this new function call
           functionCallArgsRef.current = '';
         }
         break;
 
       case 'response.function_call_arguments.delta':
-        // The delta event only contains call_id, not the function name
-        // We look up the function name from our tracking map
         const callIdDelta = event.call_id;
         const funcNameDelta = callIdDelta ? functionCallsRef.current.get(callIdDelta) : null;
         
         if (funcNameDelta === 'provide_feedback' && event.delta) {
-          console.log('📥 Received function call delta:', event.delta);
+          console.log('Received function call delta:', event.delta);
           functionCallArgsRef.current += event.delta;
         }
         break;
 
       case 'response.function_call_arguments.done':
-        // The done event only contains call_id, not the function name
-        // We look up the function name from our tracking map
         const callIdDone = event.call_id;
         const funcNameDone = callIdDone ? functionCallsRef.current.get(callIdDone) : null;
         
-        console.log('📦 Function call arguments done:', {
+        console.log('Function call arguments done:', {
           call_id: callIdDone,
           name: funcNameDone,
           accumulated: functionCallArgsRef.current,
@@ -255,24 +246,20 @@ export default function InterviewPage() {
         
         if (funcNameDone === 'provide_feedback') {
           try {
-            // Use accumulated arguments or event.arguments
-            // The done event should have the complete arguments string
             const argsString = functionCallArgsRef.current || event.arguments || '{}';
             
-            console.log('🔍 Parsing arguments string:', argsString);
+            console.log('Parsing arguments string:', argsString);
             
             if (!argsString || argsString.trim() === '') {
-              console.warn('⚠️ Empty function call arguments for provide_feedback');
+              console.warn('Empty function call arguments for provide_feedback');
               functionCallArgsRef.current = '';
-              // Clean up tracking
               if (callIdDone) functionCallsRef.current.delete(callIdDone);
               break;
             }
             
             const args = typeof argsString === 'string' ? JSON.parse(argsString) : argsString;
-            console.log('✅ Parsed arguments:', args);
+            console.log('Parsed arguments:', args);
             
-            // Validate and set feedback with proper defaults
             const newFeedback: LiveFeedback = {
               communication: typeof args.communication === 'number' ? Math.max(0, Math.min(100, args.communication)) : 50,
               technicalDepth: typeof args.technicalDepth === 'number' ? Math.max(0, Math.min(100, args.technicalDepth)) : 50,
@@ -282,29 +269,26 @@ export default function InterviewPage() {
               trend: args.trend === 'up' || args.trend === 'down' || args.trend === 'stable' ? args.trend : 'stable',
             };
             
-            console.log('🎯 Updating live feedback:', newFeedback);
+            console.log('Updating live feedback:', newFeedback);
             setFeedback(newFeedback);
-            // Reset accumulated arguments for next function call
             functionCallArgsRef.current = '';
-            // Clean up tracking
             if (callIdDone) functionCallsRef.current.delete(callIdDone);
           } catch (err) {
-            console.error('❌ Failed to parse feedback:', err, 'Arguments string:', functionCallArgsRef.current || event.arguments);
+            console.error('Failed to parse feedback:', err, 'Arguments string:', functionCallArgsRef.current || event.arguments);
             functionCallArgsRef.current = '';
             if (callIdDone) functionCallsRef.current.delete(callIdDone);
           }
         }
         break;
 
-      // Handle output_item.done which also contains the complete function call with arguments
       case 'response.output_item.done':
         if (event.item?.type === 'function_call' && event.item?.name === 'provide_feedback') {
-          console.log('🔔 Function call output_item.done:', event.item);
+          console.log('Function call output_item.done:', event.item);
           
           try {
             const argsString = event.item.arguments || '{}';
             const args = typeof argsString === 'string' ? JSON.parse(argsString) : argsString;
-            console.log('✅ output_item.done parsed args:', args);
+            console.log('output_item.done parsed args:', args);
             
             const newFeedback: LiveFeedback = {
               communication: typeof args.communication === 'number' ? Math.max(0, Math.min(100, args.communication)) : 50,
@@ -315,10 +299,10 @@ export default function InterviewPage() {
               trend: args.trend === 'up' || args.trend === 'down' || args.trend === 'stable' ? args.trend : 'stable',
             };
             
-            console.log('🎯 Updating live feedback from output_item.done:', newFeedback);
+            console.log('Updating live feedback from output_item.done:', newFeedback);
             setFeedback(newFeedback);
           } catch (err) {
-            console.error('❌ Failed to parse feedback from output_item.done:', err, event);
+            console.error('Failed to parse feedback from output_item.done:', err, event);
           }
         }
         break;
@@ -330,9 +314,8 @@ export default function InterviewPage() {
         break;
 
       default:
-        // Log ALL events in development to help debug
         if (process.env.NODE_ENV === 'development') {
-          console.log('🔍 Unhandled event:', event.type || 'unknown', event);
+          console.log('Unhandled event:', event.type || 'unknown', event);
         }
         break;
     }
@@ -431,7 +414,6 @@ export default function InterviewPage() {
     }
   };
 
-  // Pulsating orb component
   const PulsatingOrb = () => (
     <div className="relative w-32 h-32 flex items-center justify-center">
       <motion.div
@@ -452,7 +434,6 @@ export default function InterviewPage() {
     </div>
   );
 
-  // Progress bar component
   const ProgressBar = ({ label, value, color, trend }: { label: string; value: number; color: string; trend?: 'up' | 'down' | 'stable' }) => {
     const getTrendIcon = () => {
       if (!trend) return null;
@@ -489,7 +470,6 @@ export default function InterviewPage() {
     );
   };
 
-  // Control button component
   const ControlButton = ({
     onClick,
     active = true,
@@ -555,7 +535,6 @@ export default function InterviewPage() {
   return (
     <div className="min-h-screen bg-white text-gray-900 font-sans p-6">
       <div className="max-w-[1400px] mx-auto flex flex-col h-[calc(100vh-3rem)]">
-        {/* Header */}
         <motion.header 
           className="flex-none mb-6"
           initial={{ opacity: 0, y: -20 }}
@@ -578,9 +557,7 @@ export default function InterviewPage() {
           </motion.div>
         )}
 
-        {/* Main Video Grid */}
         <div className="flex-1 min-h-0 grid grid-cols-2 gap-6 mb-8">
-             {/* AI Card */}
              <motion.div 
                 className="bg-gray-50 rounded-3xl relative flex items-center justify-center border border-gray-100 overflow-hidden shadow-sm"
                 initial={{ opacity: 0, x: -20 }}
@@ -594,7 +571,6 @@ export default function InterviewPage() {
                  </div>
              </motion.div>
              
-             {/* User Card */}
              <motion.div 
                 className="bg-gray-50 rounded-3xl relative flex items-center justify-center border border-gray-100 overflow-hidden shadow-sm"
                 initial={{ opacity: 0, x: 20 }}
@@ -623,9 +599,7 @@ export default function InterviewPage() {
              </motion.div>
         </div>
 
-        {/* Feedback & Controls Section */}
         <div className="flex-none space-y-8">
-            {/* Live Feedback Bar */}
             <motion.div 
                 className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm ring-1 ring-gray-50"
                 initial={{ opacity: 0, y: 20 }}
@@ -670,7 +644,6 @@ export default function InterviewPage() {
                 </div>
             </motion.div>
 
-            {/* Controls */}
             <motion.div 
                 className="flex justify-center items-center gap-6"
                 initial={{ opacity: 0, y: 20 }}

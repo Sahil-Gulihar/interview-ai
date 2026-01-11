@@ -23,7 +23,6 @@ export async function getPresignedUploadUrl(key: string, contentType: string) {
 
   const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 3600 });
   
-  // For LocalStack, use the correct path-style URL format
   const fileUrl = env.AWS_ENDPOINT 
     ? `${env.AWS_ENDPOINT}/${env.AWS_S3_BUCKET}/${key}`
     : `https://${env.AWS_S3_BUCKET}.s3.${env.AWS_REGION}.amazonaws.com/${key}`;
