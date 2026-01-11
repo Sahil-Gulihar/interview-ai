@@ -52,6 +52,8 @@ export interface EvaluationScores {
   communication: number;
   technicalDepth: number;
   clarity: number;
+  problemSolving: number;
+  confidence: number;
   overall: number;
 }
 
@@ -68,6 +70,8 @@ export interface LiveFeedback {
   communication: number;
   technicalDepth: number;
   clarity: number;
+  problemSolving: number;
+  confidence: number;
   trend: 'up' | 'down' | 'stable';
 }
 
